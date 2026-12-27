@@ -1,0 +1,9 @@
+# PICO-8 exports (regenerable from .p8)
+*.html
+*.js
+*.wasm
+!carts/*.p8
+
+# OS / editor
+.DS_Store
+*.swp
