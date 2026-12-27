@@ -375,6 +375,10 @@ function _draw()
     spr(ft, 97*8, wy*8)
     spr(ft, 98*8, wy*8)
   end
+  local fr2 = 3 + (flr(timef / 10) % 2)
+  circfill(97*8+4, 19*8-2, fr2, 7)
+  circfill(97*8+11, 19*8-1, fr2+1, 7)
+  circfill(98*8+4, 19*8-2, fr2, 7)
 
   -- items
   for it in all(items) do
@@ -401,11 +405,10 @@ function _draw()
 
   -- shots
   for s in all(shots) do
-    if s.t == 1 then
-      spr(34, s.x, s.y, 1, 1, (s.tm % 12) < 6, (s.tm % 6) < 3)
-    else
-      spr(35, s.x, s.y, 1, 1, (s.tm % 8) < 4, false)
-    end
+    local base = 34
+    if s.t == 2 then base = 35 end
+    local fr = base + (flr(s.tm / 5) % 2) * 4
+    spr(fr, s.x, s.y)
   end
 
   -- player (blink while invincible, hidden while dying)
@@ -456,9 +459,12 @@ function draw_bg()
     circfill(c[1]+8, c[2]+2, 5, 7)
     circfill(c[1]-8, c[2]+2, 5, 7)
   end
-  -- distant mountains of minoh
+  -- sun
+  circfill(880, 52, 13, 10)
+  circfill(880, 52, 9, 7)
+  -- distant mountains of minoh (far: grey purple, near: dark green)
   for mx=-180,1260,180 do
-    mountain(mx+90, 108, 208, 90, 3)
+    mountain(mx+90, 108, 208, 90, 13)
     mountain(mx+140, 140, 208, 70, 3)
   end
 end
