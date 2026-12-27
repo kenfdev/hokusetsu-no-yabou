@@ -17,6 +17,9 @@ function reset_run()
   timef = 0
   cpx, cpy = 16, 168
   cp_hit = false
+  maxx = 0
+  deathfx = 0
+  throwtm = 0
   camx = 0
   camy = 104
   shots = {}
@@ -77,6 +80,11 @@ function foe_hit(x, y) -- 8x8 box
       or solid_at(x, y+7) or solid_at(x+7, y+7)
 end
 
+function foe_w(f)
+  if f.t == "crow" then return 16 end
+  return 8
+end
+
 function overlap(ax, ay, aw, ah, bx, by, bw, bh)
   return ax < bx+bw and bx < ax+aw and ay < by+bh and by < ay+ah
 end
@@ -94,9 +102,10 @@ end
 -- damage / death ---------------------------------------------------
 function hurt(fx)
   if p.inv > 0 then return end
+  if state ~= "play" then return end
   p.hits = p.hits - 1
   if p.hits <= 0 then
-    die()
+    begin_death()
   else
     p.inv = 100
     p.vy = -2.5
@@ -105,9 +114,16 @@ function hurt(fx)
   end
 end
 
-function die()
+function begin_death()
+  if state ~= "play" then return end
   deaths = deaths + 1
   burst(p.x+8, p.y+8)
+  burst(p.x+8, p.y+8)
+  state = "dying"
+  deathfx = 46
+end
+
+function respawn()
   p.x, p.y = cpx, cpy
   p.vx, p.vy = 0, 0
   p.hits = 2
@@ -125,12 +141,31 @@ function _update60()
     if btnp(4) then state = "play" end
     return
   end
+  if state == "dying" then
+    deathfx = deathfx - 1
+    for pt in all(parts) do
+      pt.t = pt.t + 1
+      pt.x = pt.x + pt.vx
+      pt.y = pt.y + pt.vy
+      pt.vy = pt.vy + 0.1
+      if pt.t > 25 then del(parts, pt) end
+    end
+    if deathfx <= 0 then state = "dead" end
+    return
+  end
+  if state == "dead" then
+    if btnp(4) then respawn() state = "play" end
+    if btnp(5) then state = "title" reset_run() end
+    return
+  end
   if state == "clear" then
     if btnp(4) then state = "title" reset_run() end
     return
   end
 
   timef = timef + 1
+  if p.x > maxx then maxx = p.x end
+  if throwtm > 0 then throwtm = throwtm - 1 end
   if p.inv > 0 then p.inv = p.inv - 1 end
   if p.cd > 0 then p.cd = p.cd - 1 end
 
@@ -143,7 +178,7 @@ function _update60()
     p.lockvx = p.vx
     if move ~= 0 then
       p.face = move
-      p.anim = p.anim + 1
+      p.anim = p.anim + abs(p.vx)
     else
       p.anim = 0
     end
@@ -190,17 +225,18 @@ function _update60()
   end
 
   -- hazards
-  if box_lethal(p.x, p.y) or p.y > 250 then die() end
+  if box_lethal(p.x, p.y) or p.y > 250 then begin_death() end
 
   -- throw
   if btnp(5) and p.cd <= 0 then
     throws = throws + 1
+    throwtm = 8
     local sx = p.x + 8 + p.face * 6
     if weapon == 1 then
-      add(shots, {x=sx, y=p.y+4, vx=p.face*2.3, vy=-2.4, t=1})
+      add(shots, {x=sx, y=p.y+4, vx=p.face*2.3, vy=-2.4, t=1, tm=0})
       p.cd = 20
     else
-      add(shots, {x=sx, y=p.y+5, vx=p.face*4.2, vy=0, t=2})
+      add(shots, {x=sx, y=p.y+5, vx=p.face*4.2, vy=0, t=2, tm=0})
       p.cd = 9
     end
   end
@@ -222,7 +258,7 @@ function _update60()
   -- camera (level lives in map rows 15-31, so y must follow)
   camx = mid(0, p.x - 44, 800 - 128)
   local tcy = mid(0, p.y - 70, 128)
-  camy = camy + mid(-2, tcy - camy, 2)
+  camy = camy + (tcy - camy) * 0.3
 
   -- particles & popups
   for pt in all(parts) do
@@ -241,6 +277,7 @@ end
 
 function update_shots()
   for s in all(shots) do
+    s.tm = s.tm + 1
     if s.t == 1 then s.vy = s.vy + 0.22 end
     s.x = s.x + s.vx
     s.y = s.y + s.vy
@@ -249,7 +286,7 @@ function update_shots()
     if s.x < camx - 16 or s.x > camx + 144 or s.y > 250 then dead = true end
     if not dead then
       for f in all(foes) do
-        if not f.dead and overlap(s.x, s.y, 8, 8, f.x, f.y, 8, 8) then
+        if not f.dead and overlap(s.x, s.y, 8, 8, f.x, f.y, foe_w(f), 8) then
           f.dead = true
           hitshots = hitshots + 1
           burst(f.x+4, f.y+4)
@@ -294,7 +331,7 @@ function update_foes()
       f.x = f.x - 1.25
       f.y = f.basey + sin(f.tm * 0.03) * 7
       if f.x < camx - 24 then f.dead = true end
-      if overlap(p.x+3, p.y+2, 10, 14, f.x, f.y, 8, 8) then hurt(f.x) end
+      if overlap(p.x+3, p.y+2, 10, 14, f.x, f.y, 16, 8) then hurt(f.x) end
     elseif f.t == "drop" and f.state == 0 then
       if p.x > f.x - 46 then f.state = 1 f.tm = 0 end
     elseif f.t == "drop" and f.state == 1 then
@@ -316,7 +353,7 @@ function update_foes()
         if not foe_hit(nx, f.y) then f.x = nx end
         f.face = dir
       end
-      if overlap(p.x+3, p.y+2, 10, 14, f.x, f.y, 8, 8) then hurt(f.x) end
+      if overlap(p.x+3, p.y+2, 10, 14, f.x, f.y, foe_w(f), 8) then hurt(f.x) end
     end
   end
 end
@@ -325,10 +362,19 @@ end
 function _draw()
   if state == "title" then draw_title() return end
   if state == "clear" then draw_clear() return end
+  if state == "dead" then draw_dead() return end
 
   cls(12)
-  camera(camx, camy)
+  draw_bg()
+  camera(flr(camx), flr(camy))
   map(0, 0, 0, 0, 128, 32)
+  -- animated waterfall overlay
+  local ft = 55
+  if (flr(timef / 14) % 2) == 1 then ft = 60 end
+  for wy=4,18 do
+    spr(ft, 97*8, wy*8)
+    spr(ft, 98*8, wy*8)
+  end
 
   -- items
   for it in all(items) do
@@ -342,7 +388,7 @@ function _draw()
   for f in all(foes) do
     if not f.dead then
       if f.t == "crow" then
-        spr(33, f.x, f.y, 1, 1, (f.tm % 20) < 10)
+        spr(64 + (flr(f.tm / 9) % 2) * 2, f.x, f.y, 2, 1)
       elseif f.t == "drop" and f.state == 0 then
         spr(32, f.x, f.y)
       elseif f.t == "drop" and f.state == 1 then
@@ -355,20 +401,26 @@ function _draw()
 
   -- shots
   for s in all(shots) do
-    if s.t == 1 then spr(34, s.x, s.y) else spr(35, s.x, s.y) end
+    if s.t == 1 then
+      spr(34, s.x, s.y, 1, 1, (s.tm % 12) < 6, (s.tm % 6) < 3)
+    else
+      spr(35, s.x, s.y, 1, 1, (s.tm % 8) < 4, false)
+    end
   end
 
-  -- player (blink while invincible)
-  local blink = p.inv > 0 and (flr(p.inv / 3) % 2) == 0
+  -- player (blink while invincible, hidden while dying)
+  local blink = state == "dying" or (p.inv > 0 and (flr(p.inv / 3) % 2) == 0)
   if not blink then
     local base = 0
     if p.hits == 1 then base = 6 end
     local fr = base
     local dy = 0
-    if not p.ground then
+    if throwtm > 0 then
+      fr = base + 12 -- throw pose
+    elseif not p.ground then
       fr = base + 2 -- jump: legs split (run a)
     elseif p.anim > 0 then
-      local ph = flr(p.anim / 5) % 3
+      local ph = flr(p.anim / 6) % 3
       fr = base + ph * 2 -- stand / run a / run b
       if ph == 2 then dy = 1 end -- bob down on passing pose
     end
@@ -389,6 +441,44 @@ function _draw()
   local tsec = flr(timef / 60)
   print(wname .. "  " .. tsec .. "S  DEATH " .. deaths, 2, 1, 7)
   if p.hits == 2 then print("HAPPI", 104, 1, 11) else print("FUNDOSHI", 96, 1, 8) end
+  if state == "dying" and deathfx > 38 then
+    rectfill(0, 0, 127, 127, 8)
+  end
+end
+
+function draw_bg()
+  camera(flr(camx * 0.5), flr(camy))
+  -- clouds
+  local clouds = {{100,46},{420,34},{760,56},{1080,40}}
+  for i=1,#clouds do
+    local c = clouds[i]
+    circfill(c[1], c[2], 7, 7)
+    circfill(c[1]+8, c[2]+2, 5, 7)
+    circfill(c[1]-8, c[2]+2, 5, 7)
+  end
+  -- distant mountains of minoh
+  for mx=-180,1260,180 do
+    tri(mx, 208, mx+90, 108, mx+180, 208, 3)
+    tri(mx+70, 208, mx+140, 140, mx+210, 208, 3)
+  end
+end
+
+function draw_dead()
+  cls(1)
+  print("YOU DIED", 46, 18, 8)
+  local tsec = flr(timef / 60)
+  local acc = 0
+  if throws > 0 then acc = flr(hitshots * 100 / throws) end
+  local prog = flr(maxx * 100 / (97 * 8))
+  print("TIME     " .. tsec .. "S", 30, 44, 6)
+  print("DEATHS   " .. deaths, 30, 56, 6)
+  print("PROGRESS " .. prog .. "%", 30, 68, 6)
+  print("THROWS   " .. throws, 30, 80, 6)
+  print("HIT      " .. acc .. "%", 30, 92, 6)
+  if (flr(time() * 2) % 2) == 0 then
+    print("Z: RETRY", 32, 108, 7)
+  end
+  print("X: QUIT TO TITLE", 32, 118, 5)
 end
 
 function draw_title()
