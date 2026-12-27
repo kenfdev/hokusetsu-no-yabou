@@ -458,8 +458,18 @@ function draw_bg()
   end
   -- distant mountains of minoh
   for mx=-180,1260,180 do
-    tri(mx, 208, mx+90, 108, mx+180, 208, 3)
-    tri(mx+70, 208, mx+140, 140, mx+210, 208, 3)
+    mountain(mx+90, 108, 208, 90, 3)
+    mountain(mx+140, 140, 208, 70, 3)
+  end
+end
+
+-- filled triangle (apex up) drawn as stacked lines:
+-- tri() does not exist in the education edition build
+function mountain(ax, ay, by, hw, col)
+  local h = by - ay
+  for i=0,h,2 do
+    local w = hw * i / h
+    rectfill(ax - w, ay + i, ax + w, ay + i + 1, col)
   end
 end
 
