@@ -18,6 +18,7 @@ function reset_run()
   cpx, cpy = 16, 168
   cp_hit = false
   camx = 0
+  camy = 104
   shots = {}
   parts = {}
   popups = {}
@@ -115,6 +116,7 @@ function die()
   init_foes()
   init_items()
   camx = mid(0, p.x - 44, 800 - 128)
+  camy = mid(0, p.y - 70, 128)
 end
 
 -- update -----------------------------------------------------------
@@ -217,8 +219,10 @@ function _update60()
   -- goal (falls at tile x=97)
   if p.x >= 97*8 then state = "clear" end
 
-  -- camera
+  -- camera (level lives in map rows 15-31, so y must follow)
   camx = mid(0, p.x - 44, 800 - 128)
+  local tcy = mid(0, p.y - 70, 128)
+  camy = camy + mid(-2, tcy - camy, 2)
 
   -- particles & popups
   for pt in all(parts) do
@@ -323,7 +327,7 @@ function _draw()
   if state == "clear" then draw_clear() return end
 
   cls(12)
-  camera(camx, 0)
+  camera(camx, camy)
   map(0, 0, 0, 0, 128, 32)
 
   -- items
