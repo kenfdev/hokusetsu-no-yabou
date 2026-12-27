@@ -29,6 +29,11 @@
 - スプライトは仮ドット（特にカラスは要改善）。称号の閾値は仮
 
 ## 遊び方
-1. https://www.pico-8-edu.com/ を開く
-2. `carts/hokusetsu_v1.p8` を読み込む（ドラッグ＆ドロップまたは load）
-3. 矢印キー移動 / Z ジャンプ / X 投げる
+Education Edition: https://www.pico-8-edu.com/
+操作：矢印キー移動 / Z ジャンプ / X 投げる
+
+読み込み方法は2通り（2026-12-27、けんから「ドラッグ&ドロップで渡せない」と報告あり）:
+- 方法A（Mac）: GitHub の raw から .p8 をダウンロードし、Finder からブラウザの
+  Education Edition タブへドラッグする。Muse アプリのパネルからの直接ドラッグは不可
+- 方法B（クリップボード）: .p8 の中身（テキスト）を全部コピーし、Education Edition の
+  コンソールで `load @clip` → `run`
