@@ -1,12 +1,12 @@
--- momiji rise: one-button prototype
--- hold z/x: rise on the updraft. release: sink.
--- graze obstacles to raise the multiplier. reach 33m (top of minoh falls).
+-- momiji rise: one-button prototype v2
+-- hold z/x: rise. release: sink. reach 33m.
 
 function _init()
   cartdata("momiji_rise_p1")
   best_score = dget(0)
   best_pct = dget(1)
   attempts = 0
+  t = 0
   state = "title"
   parts = {}
   pops = {}
@@ -56,8 +56,31 @@ end
 goal_alt = 33 * 24
 
 function _update60()
+  t = t + 1
   if state == "title" then
-    if btnp(4) or btnp(5) then state = "play" attempts = attempts + 1 end
+    if btnp(4) or btnp(5) then
+      state = "learn"
+      lstep = 1
+      lt = 0
+      py = 64
+      vy = 0
+    end
+    return
+  end
+  if state == "learn" then
+    upd_physics()
+    py = mid(16, py, 108)
+    if lstep == 1 then
+      if btn(4) or btn(5) then lt = lt + 1 else lt = 0 end
+      if lt > 25 then lstep = 2 lt = 0 end
+    else
+      if not (btn(4) or btn(5)) then lt = lt + 1 else lt = 0 end
+      if lt > 25 then
+        reset_run()
+        attempts = attempts + 1
+        state = "play"
+      end
+    end
     return
   end
   if state == "dead" then
@@ -82,14 +105,8 @@ function _update60()
   alt = alt + spd
   score = score + spd * mult * 0.1
   spawn_until(alt + 400)
-  if btn(4) or btn(5) then
-    vy = vy - 0.34
-  else
-    vy = vy + 0.19
-  end
-  vy = mid(-3.1, vy, 3.4)
-  py = py + vy
-  if py < 3 or py > 117 then die() return end
+  upd_physics()
+  if py < 6 or py > 114 then die() return end
   for o in all(obs) do
     local sy = 110 - (o.wy - alt)
     if sy < -30 then
@@ -117,6 +134,16 @@ function _update60()
   end
 end
 
+function upd_physics()
+  if btn(4) or btn(5) then
+    vy = vy - 0.34
+  else
+    vy = vy + 0.19
+  end
+  vy = mid(-3.1, vy, 3.4)
+  py = py + vy
+end
+
 function ob_box(o, sy)
   if o.t == "ledge" then
     if o.side == 0 then return 0, sy, o.w, 9 end
@@ -140,7 +167,7 @@ function ob_hit(o, sy)
   local bx, by, bw, bh = ob_box(o, sy)
   if bw <= 0 then return false, false end
   local hit = overlap(44, py, 9, 8, bx, by, bw, bh)
-  local near = not hit and overlap(44 - 6, py - 6, 21, 20, bx, by, bw, bh)
+  local near = not hit and overlap(38, py - 6, 21, 20, bx, by, bw, bh)
   return hit, near
 end
 
@@ -178,8 +205,21 @@ function upd_fx()
   end
 end
 
+function arrow_up(x, y, c)
+  line(x + 3, y, x + 3, y + 7, c)
+  line(x, y + 3, x + 3, y, c)
+  line(x + 6, y + 3, x + 3, y, c)
+end
+
+function arrow_dn(x, y, c)
+  line(x + 3, y, x + 3, y + 7, c)
+  line(x, y + 4, x + 3, y + 7, c)
+  line(x + 6, y + 4, x + 3, y + 7, c)
+end
+
 function _draw()
   if state == "title" then draw_title() return end
+  if state == "learn" then draw_learn() return end
   draw_world()
   if state == "dead" then draw_dead() end
   if state == "clear" then draw_clear() end
@@ -203,6 +243,14 @@ function draw_world()
     pset(10, by + (i * 37) % 9, 3)
     pset(117, by + (i * 53) % 9, 3)
   end
+  local remain = goal_alt - alt
+  if remain < 150 then
+    local gy = 110 - remain
+    rectfill(24, gy - 14, 27, gy, 8)
+    rectfill(92, gy - 14, 95, gy, 8)
+    rectfill(20, gy - 18, 99, gy - 14, 8)
+    print("GOAL", 52, gy - 26, 8)
+  end
   for o in all(obs) do
     local sy = 110 - (o.wy - alt)
     if sy > -30 and sy < 140 then draw_ob(o, sy) end
@@ -211,6 +259,11 @@ function draw_world()
     local fr = 34
     if (flr(alt / 6) % 2) == 1 then fr = 38 end
     spr(fr, 44, py)
+    if alt < 120 then
+      print("YOU", 42, py - 16, 7)
+      line(47, py - 7, 49, py - 7, 7)
+      pset(48, py - 5, 7)
+    end
     if vy < -1 then
       pset(47, py + 9, 7)
       pset(49, py + 10, 7)
@@ -218,19 +271,26 @@ function draw_world()
   end
   for pt in all(parts) do pset(pt.x, pt.y, pt.c) end
   for pu in all(pops) do print(pu.txt, pu.x, pu.y, 10) end
-  rectfill(0, 0, 127, 8, 1)
+  fillp(23130)
+  rectfill(0, 0, 127, 5, 7)
+  rectfill(0, 120, 127, 127, 7)
+  fillp()
+  rectfill(0, 6, 127, 13, 1)
   local m = flr(alt / 24)
   local pct = min(100, flr(alt * 100 / goal_alt))
-  print(m .. "M  " .. pct .. "%  X" .. mult, 2, 1, 7)
-  print("BEST " .. best_pct .. "%", 92, 1, 6)
+  print(m .. "M  " .. pct .. "%  X" .. mult, 2, 7, 7)
+  line(125, 16, 125, 118, 5)
+  local my = 118 - flr(pct * 1.02)
+  rectfill(123, my, 127, my + 1, 10)
+  line(125, 16, 125, 10, 8)
+  line(125, 10, 131, 12, 8)
+  line(131, 12, 125, 14, 8)
 end
 
 function draw_ob(o, sy)
   local bx, by, bw, bh = ob_box(o, sy)
   if o.t == "ledge" then
     rectfill(bx, by, bx + bw - 1, by + bh - 1, 1)
-    local lx = bx
-    if o.side == 1 then lx = bx end
     line(bx, by, bx + bw - 1, by, 8)
     for i=0, flr(bw / 7) do
       pset(bx + (i * 7 + o.wy) % bw, by + 1, 9)
@@ -251,13 +311,41 @@ end
 
 function draw_title()
   cls(1)
-  print("MOMIJI RISE", 34, 30, 8)
-  print("HOLD Z/X: RISE", 30, 52, 7)
-  print("RELEASE: SINK", 32, 62, 7)
-  print("GRAZE FOR X9", 34, 72, 9)
-  print("REACH 33M!", 38, 82, 10)
-  spr(34, 60, 96)
-  if best_pct > 0 then print("BEST " .. best_pct .. "%", 44, 112, 6) end
+  print("MOMIJI RISE", 34, 24, 8)
+  local bob = flr(sin(t / 30) * 3)
+  spr(34, 22, 46 + bob)
+  arrow_up(36, 42 + bob, 10)
+  print("HOLD Z/X", 48, 44, 7)
+  print("= UP", 48, 54, 6)
+  spr(38, 22, 76 - bob)
+  arrow_dn(36, 80 - bob, 12)
+  print("RELEASE", 48, 74, 7)
+  print("= DOWN", 48, 84, 6)
+  print("REACH THE TOP: 33M", 22, 102, 10)
+  print("PRESS Z/X", 42, 114, 7)
+  if best_pct > 0 then print("BEST " .. best_pct .. "%", 44, 58, 6) end
+end
+
+function draw_learn()
+  cls(15)
+  rectfill(0, 0, 127, 30, 9)
+  rectfill(0, 0, 9, 127, 1)
+  rectfill(118, 0, 127, 127, 1)
+  local fr = 34
+  if (t % 20) < 10 then fr = 38 end
+  spr(fr, 44, py)
+  print("YOU", 42, py - 14, 1)
+  if lstep == 1 then
+    print("1) HOLD Z/X", 30, 24, 1)
+    arrow_up(60, 40, 8)
+    if lt > 0 then print("OK...", 56, 100, 3) end
+  else
+    print("2) NOW RELEASE", 26, 24, 1)
+    arrow_dn(60, 40, 12)
+    if lt > 0 then print("OK...", 56, 100, 3) end
+  end
+  print("HOLD = UP", 34, 112, 1)
+  print("RELEASE = DOWN", 24, 120, 1)
 end
 
 function draw_dead()
