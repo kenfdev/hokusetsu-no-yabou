@@ -362,12 +362,17 @@ function _draw()
   local blink = p.inv > 0 and (flr(p.inv / 3) % 2) == 0
   if not blink then
     local base = 0
-    if p.hits == 1 then base = 2 end
+    if p.hits == 1 then base = 6 end
     local fr = base
-    if p.ground and p.anim > 0 and (flr(p.anim / 6) % 2) == 1 then
-      fr = base + 4
+    local dy = 0
+    if not p.ground then
+      fr = base + 2 -- jump: legs split (run a)
+    elseif p.anim > 0 then
+      local ph = flr(p.anim / 5) % 3
+      fr = base + ph * 2 -- stand / run a / run b
+      if ph == 2 then dy = 1 end -- bob down on passing pose
     end
-    spr(fr, p.x, p.y, 2, 2, p.face < 0)
+    spr(fr, p.x, p.y + dy, 2, 2, p.face < 0)
   end
 
   -- particles

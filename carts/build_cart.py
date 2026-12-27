@@ -6,21 +6,56 @@ def blit(rows, ox, oy, cmap):
             sheet[oy+y][ox+x] = cmap[ch]
 
 HERO = {'r':8,'s':15,'k':1,'b':12,'w':7,'o':9,'y':10,'n':4,'.':0}
-happi = [
-"................","....rrrrrrrr....","...rrrrrrrrrr...","....ssssssss....",
-"....skssssks....","....ssssssss....",".....ssssss.....","..o.bbbbbbbb....",
-"..oybbbbbbbb.s..","..o.bbwbbwbb.s..","....bbbbbbbb....","....wwwwwwww....",
-"....bbb..bbb....","....ss....ss....","....ss....ss....","...nnn....nnn..."]
-happi_run = happi[:13] + [".....ss..ss.....","....ss....ss....","...nnn.....nnn.."]
-fundoshi = [
-"................","....rrrrrrrr....","...rrrrrrrrrr...","....ssssssss....",
-"....skssssks....","....ssssssss....",".....ssssss.....","....ssssssss....",
-"...ssssssssss...","....ssssssss....","....wwwwwwww....","....wwwwwwww....",
-"....ss....ss....","....ss....ss....","....ss....ss....","...nnn....nnn..."]
-fundoshi_run = fundoshi[:12] + [".....ss..ss.....","....ss....ss....","....ss.....ss...","...nnn.....nnn.."]
-for name,rows in [("happi",happi),("happi_run",happi_run),("fundoshi",fundoshi),("fundoshi_run",fundoshi_run)]:
-    assert len(rows)==16 and all(len(r)==16 for r in rows), name
-blit(happi,0,0,HERO); blit(fundoshi,16,0,HERO); blit(happi_run,32,0,HERO); blit(fundoshi_run,48,0,HERO)
+HEAD = [
+"................",
+"....rrrrrrrrr...",
+"...r.rrrrrrrr...",
+".....ssssssss...",
+".....ssssssskss.",
+".....sssssssss..",
+"......ssssss....",
+]
+LEGS_STAND = [
+"....sss..sss....",
+"....ss....ss....",
+"...nnn....nnnn..",
+]
+LEGS_RUNA = [
+"....sss...sss...",
+"...ss......sss..",
+"..nnn......nnnn.",
+]
+LEGS_RUNB = [
+".....ss.ss......",
+".....ss.ss......",
+"....nnn.nnn.....",
+]
+BODY_HAPPI = [
+"....bbbbbbbb....",
+"....bbbbbbbb.oo.",
+"....bbwbbwbb.oy.",
+"....bbbbbbbb....",
+"....wwwwwwww....",
+"....bbbbbbbb....",
+]
+BODY_FUNDOSHI = [
+"....ssssssss....",
+"....ssssssss.oo.",
+"....ssssssss.oy.",
+"....ssssssss....",
+"....wwwwwwww....",
+"....wwwwssww....",
+]
+def hero(body, legs):
+    rows = HEAD + body + legs
+    assert len(rows)==16 and all(len(r)==16 for r in rows), rows
+    return rows
+blit(hero(BODY_HAPPI, LEGS_STAND), 0, 0, HERO)      # spr 0
+blit(hero(BODY_HAPPI, LEGS_RUNA), 16, 0, HERO)      # spr 2
+blit(hero(BODY_HAPPI, LEGS_RUNB), 32, 0, HERO)      # spr 4
+blit(hero(BODY_FUNDOSHI, LEGS_STAND), 48, 0, HERO)  # spr 6
+blit(hero(BODY_FUNDOSHI, LEGS_RUNA), 64, 0, HERO)   # spr 8
+blit(hero(BODY_FUNDOSHI, LEGS_RUNB), 80, 0, HERO)   # spr 10
 
 SM = {'n':4,'s':15,'k':1,'w':7,'o':9,'9':9,'7':7,'b':12,'r':8,'e':6,'g':3,'v':11,'.':0,'1':1,'3':13}
 monkey = ["..nnnn..",".nnnnnn.","nssssssn","nskssksn",".ssssss.","..nnnn..",".n.ss.n.",".n....n."]
