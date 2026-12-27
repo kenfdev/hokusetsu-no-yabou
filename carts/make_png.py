@@ -31,6 +31,31 @@ for y in range(32):
 for half in range(2):
     for i in range(64):
         data[0x3000+half*64+i] = int(gff[half][i*2:i*2+2], 16)
+# --- sfx: text (84 bytes/sfx) -> binary at 0x3200 (68 bytes/sfx) ---
+if "__sfx__" in txt:
+    sfxlines = section("sfx")
+    assert len(sfxlines) == 64, len(sfxlines)
+    for i, ln in enumerate(sfxlines):
+        raw = bytes.fromhex(ln)
+        assert len(raw) == 84, (i, len(raw))
+        base = 0x3200 + i * 68
+        nyb = []
+        for byte in raw[4:]:
+            nyb += [byte // 16, byte % 16]
+        for n in range(32):
+            p = nyb[n*5] * 16 + nyb[n*5+1]
+            w = nyb[n*5+2]; v = nyb[n*5+3]; f = nyb[n*5+4]
+            cust = 0
+            if w >= 8:
+                cust = 1; w -= 8
+            u = p | (w << 6) | (v << 9) | (f << 12) | (cust << 15)
+            data[base + n*2] = u & 0xff
+            data[base + n*2 + 1] = (u >> 8) & 0xff
+        data[base+64] = raw[0]
+        data[base+65] = raw[1]
+        data[base+66] = raw[2]
+        data[base+67] = raw[3]
+    print("sfx encoded: 64 patterns")
 code = lua.encode("ascii")
 assert len(code) < 0x3d00, len(code)
 data[0x4300:0x4300+len(code)] = code
