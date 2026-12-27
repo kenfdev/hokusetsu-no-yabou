@@ -35,5 +35,9 @@ Education Edition: https://www.pico-8-edu.com/
 読み込み方法は2通り（2026-12-27、けんから「ドラッグ&ドロップで渡せない」と報告あり）:
 - 方法A（Mac）: GitHub の raw から .p8 をダウンロードし、Finder からブラウザの
   Education Edition タブへドラッグする。Muse アプリのパネルからの直接ドラッグは不可
-- 方法B（クリップボード）: .p8 の中身（テキスト）を全部コピーし、Education Edition の
-  コンソールで `load @clip` → `run`
+- 方法Bは不可（2026-12-27 実地確認）: Education Edition では `load @clip` が
+  「@CLIP IS NOT AVAILABLE」になり使えない
+- 方法C（.p8.png）: Education Edition が公式にサポートするドラッグ＆ドロップ形式。
+  `carts/hokusetsu_v1.p8.png` を用意した（`carts/make_p8png.py` で生成、
+  デコードして元データと一致することまで検証済み）。Safari はドロップでファイル表示に
+  なることがあるため、Chrome で開いた Education Edition の画面へ落とす
