@@ -1,19 +1,14 @@
 pico-8 cartridge // http://www.pico-8.com
 version 42
 __lua__
--- hokusetsu no yabou v1
--- stage 1: minoh (bossless, reach the falls)
--- core: commit jump, 2-hit, weapon swap, checkpoint, stats
-
 function _init()
   state = "title"
   reset_run()
 end
-
 function reset_run()
   p = {x=16, y=168, vx=0, vy=0, face=1, lockvx=0,
        hits=2, inv=0, cd=0, ground=false, anim=0}
-  weapon = 1 -- 1 tempura (arc), 2 takoyaki (straight)
+  weapon = 1
   throws = 0
   hitshots = 0
   deaths = 0
@@ -31,19 +26,16 @@ function reset_run()
   init_foes()
   init_items()
 end
-
 function init_items()
   items = {
     {t=2, x=62*8, y=19*8-12, taken=false},
     {t=1, x=76*8, y=15*8-12, taken=false}
   }
 end
-
 function addfoe(t, x, y)
   add(foes, {t=t, x=x, y=y, vx=0, vy=0, state=0, tm=0,
              basey=y, dead=false})
 end
-
 function init_foes()
   foes = {}
   local gm = {15,22,33,45,52,57,66,68,70,82,86}
@@ -56,53 +48,40 @@ function init_foes()
     {tx=60, done=false}, {tx=84, done=false}
   }
 end
-
--- collision helpers ------------------------------------------------
 function solid_at(px, py)
   return fget(mget(flr(px/8), flr(py/8)), 0)
 end
-
 function lethal_at(px, py)
   return fget(mget(flr(px/8), flr(py/8)), 1)
 end
-
--- player box: offset (3,2), size 10x14 inside the 16x16 sprite
 function box_hit(x, y)
   return solid_at(x+3, y+2) or solid_at(x+12, y+2)
       or solid_at(x+3, y+15) or solid_at(x+12, y+15)
       or solid_at(x+3, y+8) or solid_at(x+12, y+8)
 end
-
 function box_lethal(x, y)
   return lethal_at(x+3, y+15) or lethal_at(x+12, y+15)
       or lethal_at(x+7, y+15)
 end
-
-function foe_hit(x, y) -- 8x8 box
+function foe_hit(x, y)
   return solid_at(x, y) or solid_at(x+7, y)
       or solid_at(x, y+7) or solid_at(x+7, y+7)
 end
-
 function foe_w(f)
   if f.t == "crow" then return 16 end
   return 8
 end
-
 function overlap(ax, ay, aw, ah, bx, by, bw, bh)
   return ax < bx+bw and bx < ax+aw and ay < by+bh and by < ay+ah
 end
-
 function popup(txt, x, y)
   add(popups, {txt=txt, x=x, y=y, t=0})
 end
-
 function burst(x, y)
   for i=1,8 do
     add(parts, {x=x, y=y, vx=rnd(2)-1, vy=rnd(2)-1.5, t=0})
   end
 end
-
--- damage / death ---------------------------------------------------
 function hurt(fx)
   if p.inv > 0 then return end
   if state ~= "play" then return end
@@ -116,7 +95,6 @@ function hurt(fx)
     if p.x < fx then p.lockvx = -1.2 else p.lockvx = 1.2 end
   end
 end
-
 function begin_death()
   if state ~= "play" then return end
   deaths = deaths + 1
@@ -125,7 +103,6 @@ function begin_death()
   state = "dying"
   deathfx = 46
 end
-
 function respawn()
   p.x, p.y = cpx, cpy
   p.vx, p.vy = 0, 0
@@ -137,8 +114,6 @@ function respawn()
   camx = mid(0, p.x - 44, 800 - 128)
   camy = mid(0, p.y - 70, 128)
 end
-
--- update -----------------------------------------------------------
 function _update60()
   if state == "title" then
     if btnp(4) then state = "play" end
@@ -165,14 +140,11 @@ function _update60()
     if btnp(4) then state = "title" reset_run() end
     return
   end
-
   timef = timef + 1
   if p.x > maxx then maxx = p.x end
   if throwtm > 0 then throwtm = throwtm - 1 end
   if p.inv > 0 then p.inv = p.inv - 1 end
   if p.cd > 0 then p.cd = p.cd - 1 end
-
-  -- horizontal: free on ground, locked in air (commit jump)
   local move = 0
   if btn(0) then move = move - 1 end
   if btn(1) then move = move + 1 end
@@ -192,12 +164,8 @@ function _update60()
   else
     p.vx = p.lockvx
   end
-
-  -- gravity
   p.vy = p.vy + 0.35
   if p.vy > 4.5 then p.vy = 4.5 end
-
-  -- move x
   if p.vx ~= 0 then
     local nx = p.x + p.vx
     if not box_hit(nx, p.y) then
@@ -208,8 +176,6 @@ function _update60()
     end
   end
   if p.x < camx then p.x = camx end
-
-  -- move y
   local was_ground = p.ground
   p.ground = false
   if p.vy ~= 0 then
@@ -224,13 +190,8 @@ function _update60()
     end
   end
   if p.ground == false and was_ground == false then
-    -- still airborne
   end
-
-  -- hazards
   if box_lethal(p.x, p.y) or p.y > 250 then begin_death() end
-
-  -- throw
   if btnp(5) and p.cd <= 0 then
     throws = throws + 1
     throwtm = 8
@@ -243,27 +204,18 @@ function _update60()
       p.cd = 9
     end
   end
-
   update_shots()
   update_items()
   update_foes()
-
-  -- checkpoint (shrine at tile x=50)
   if not cp_hit and p.x >= 50*8 then
     cp_hit = true
     cpx, cpy = 50*8, 168
     popup("CHECKPOINT!", p.x - 8, p.y - 14)
   end
-
-  -- goal (falls at tile x=97)
   if p.x >= 97*8 then state = "clear" end
-
-  -- camera (level lives in map rows 15-31, so y must follow)
   camx = mid(0, p.x - 44, 800 - 128)
   local tcy = mid(0, p.y - 70, 128)
   camy = camy + (tcy - camy) * 0.3
-
-  -- particles & popups
   for pt in all(parts) do
     pt.t = pt.t + 1
     pt.x = pt.x + pt.vx
@@ -277,7 +229,6 @@ function _update60()
     if pu.t > 70 then del(popups, pu) end
   end
 end
-
 function update_shots()
   for s in all(shots) do
     s.tm = s.tm + 1
@@ -301,7 +252,6 @@ function update_shots()
     if dead then del(shots, s) end
   end
 end
-
 function update_items()
   for it in all(items) do
     if not it.taken and overlap(p.x+3, p.y+2, 10, 14, it.x, it.y, 8, 8) then
@@ -314,21 +264,16 @@ function update_items()
     end
   end
 end
-
 function update_foes()
-  -- crow triggers
   for ct in all(crowtrig) do
     if not ct.done and p.x > ct.tx * 8 then
       ct.done = true
       addfoe("crow", p.x + 140, p.y - 26)
     end
   end
-
   for f in all(foes) do
     if f.dead then
-      -- skip
     elseif abs(f.x - p.x) > 180 and f.t ~= "crow" then
-      -- asleep until player is near (fixed patterns)
     elseif f.t == "crow" then
       f.tm = f.tm + 1
       f.x = f.x - 1.25
@@ -341,7 +286,6 @@ function update_foes()
       f.tm = f.tm + 1
       if f.tm > 25 then f.state = 2 end
     else
-      -- walking monkey (also drop monkeys after landing)
       f.tm = f.tm + 1
       f.vy = f.vy + 0.3
       if f.vy > 4 then f.vy = 4 end
@@ -360,18 +304,12 @@ function update_foes()
     end
   end
 end
-
--- draw -------------------------------------------------------------
 function _draw()
   if state == "title" then draw_title() return end
   if state == "clear" then draw_clear() return end
   if state == "dead" then draw_dead() return end
-
-  cls(12)
-  draw_bg()
-  camera(flr(camx), flr(camy))
+  draw_bg(camx, camy, timef)
   map(0, 0, 0, 0, 128, 32)
-  -- animated waterfall overlay
   local ft = 55
   if (flr(timef / 14) % 2) == 1 then ft = 60 end
   for wy=4,18 do
@@ -382,16 +320,12 @@ function _draw()
   circfill(97*8+4, 19*8-2, fr2, 7)
   circfill(97*8+11, 19*8-1, fr2+1, 7)
   circfill(98*8+4, 19*8-2, fr2, 7)
-
-  -- items
   for it in all(items) do
     if not it.taken then
       local bob = sin(timef * 0.02 + it.x) * 2
       if it.t == 2 then spr(36, it.x, it.y + bob) else spr(37, it.x, it.y + bob) end
     end
   end
-
-  -- foes
   for f in all(foes) do
     if not f.dead then
       if f.t == "crow" then
@@ -405,16 +339,12 @@ function _draw()
       end
     end
   end
-
-  -- shots
   for s in all(shots) do
     local base = 34
     if s.t == 2 then base = 35 end
     local fr = base + (flr(s.tm / 5) % 2) * 4
     spr(fr, s.x, s.y)
   end
-
-  -- player (blink while invincible, hidden while dying)
   local blink = state == "dying" or (p.inv > 0 and (flr(p.inv / 3) % 2) == 0)
   if not blink then
     local base = 0
@@ -422,24 +352,18 @@ function _draw()
     local fr = base
     local dy = 0
     if throwtm > 0 then
-      fr = base + 12 -- throw pose
+      fr = base + 12
     elseif not p.ground then
-      fr = base + 2 -- jump: legs split (run a)
+      fr = base + 2
     elseif p.anim > 0 then
       local ph = flr(p.anim / 6) % 3
-      fr = base + ph * 2 -- stand / run a / run b
-      if ph == 2 then dy = 1 end -- bob down on passing pose
+      fr = base + ph * 2
+      if ph == 2 then dy = 1 end
     end
     spr(fr, p.x, p.y + dy, 2, 2, p.face < 0)
   end
-
-  -- particles
   for pt in all(parts) do pset(pt.x, pt.y, 7) end
-
-  -- popups
   for pu in all(popups) do print(pu.txt, pu.x, pu.y, 7) end
-
-  -- hud
   camera(0, 0)
   rectfill(0, 0, 127, 8, 1)
   local wname = "TEMPURA"
@@ -451,37 +375,176 @@ function _draw()
     rectfill(0, 0, 127, 127, 8)
   end
 end
-
-function draw_bg()
-  camera(flr(camx * 0.5), flr(camy))
-  -- clouds
-  local clouds = {{100,46},{420,34},{760,56},{1080,40}}
-  for i=1,#clouds do
-    local c = clouds[i]
-    circfill(c[1], c[2], 7, 7)
-    circfill(c[1]+8, c[2]+2, 5, 7)
-    circfill(c[1]-8, c[2]+2, 5, 7)
+function draw_bg(camx,camy,timef)
+ camera(0,0)
+ fillp()
+ cls(15)
+ local t=timef%1800
+ local vy=flr(camy*0.12)
+ local sy=34-vy
+ local sx=91
+ rectfill(0,0,127,13-vy,2)
+ rectfill(0,14-vy,127,28-vy,8)
+ rectfill(0,29-vy,127,48-vy,9)
+ rectfill(0,49-vy,127,127,15)
+ fillp(23130.5)
+ rectfill(0,8-vy,127,18-vy,8)
+ rectfill(0,23-vy,127,33-vy,9)
+ rectfill(0,43-vy,127,54-vy,15)
+ fillp()
+ fillp(23130.5)
+ circfill(sx,sy,23,15)
+ fillp()
+ circfill(sx,sy,17,15)
+ circfill(sx,sy,13,10)
+ circfill(sx,sy,11,7)
+ for i=0,5 do
+  local x=(i*47-flr(camx*0.04)
+           +flr(t/45))%178-30
+  local y=12+(i*17)%34-vy
+  local w=13+(i*7)%23
+  line(x,y,x+w,y,15)
+  line(x+5,y-1,x+w-3,y-1,15)
+  line(x-5,y+2,x+7,y+2,9)
+ end
+ local p=flr(camx*0.10)
+ for x=0,127,2 do
+  local u=x+p
+  local y=55-vy
+    +flr(9*sin(u/117))
+    +flr(5*sin(u/53))
+    +flr(2*cos(u/21))
+  rectfill(x,y,x+1,127,13)
+  line(x,y,x+1,y,14)
+ end
+ fillp(23130.5)
+ rectfill(0,62-vy,127,75-vy,15)
+ fillp()
+ rectfill(0,76-vy,127,127,15)
+ p=flr(camx*0.22)
+ for x=0,127,2 do
+  local u=x+p
+  local y=71-flr(camy*0.20)
+    +flr(8*sin(u/87))
+    +flr(6*cos(u/139))
+    +flr(3*sin(u/31))
+  rectfill(x,y,x+1,127,2)
+  if u%6<2 then
+   line(x,y-3,x,y+1,2)
+   pset(x+1,y-2,2)
   end
-  -- sun
-  circfill(880, 52, 13, 10)
-  circfill(880, 52, 9, 7)
-  -- distant mountains of minoh (far: grey purple, near: dark green)
-  for mx=-180,1260,180 do
-    mountain(mx+90, 108, 208, 90, 13)
-    mountain(mx+140, 140, 208, 70, 3)
+ end
+ p=flr(camx*0.34)
+ for i=-2,12 do
+  local j=i+flr(p/13)
+  local x=i*13-p%13
+  local y=76-flr(camy*0.27)
+    +flr(7*sin(j/9))
+    +flr(4*cos(j/5))
+  line(x,y,x-2,119,2)
+  line(x+1,y,x-1,119,2)
+  circfill(x,y,10,2)
+  circfill(x-5,y-3,6,4)
+  circfill(x+4,y-5,7,4)
+  circfill(x,y-8,6,8)
+  circfill(x-5,y-7,3,8)
+  line(x-3,y-13,x+2,y-13,9)
+  pset(x+4,y-11,9)
+ end
+ fillp(23130.5)
+ rectfill(0,85,127,97,13)
+ fillp()
+ rectfill(0,98,127,127,13)
+ local drift=flr(camx*0.16)%96
+ fillp(23130.5)
+ for i=0,2 do
+  local x=35+i*96-drift
+  for y=0,105 do
+   local l=x-flr(y*0.48)
+   local w=5+flr(y/9)
+   line(l,y,l+w,y,15)
   end
+ end
+ fillp()
+ for i=0,2 do
+  local x=35+i*96-drift
+  line(x,0,x-35,73,15)
+ end
+ p=flr(camx*0.58)
+ for i=-1,3 do
+  local j=i+flr(p/59)
+  local x=i*59-p%59
+  local bend=flr(8*sin(j/7))
+  local y=43-flr(camy*0.38)
+    +flr(7*cos(j/5))
+  for k=-3,3 do
+   line(x+k,127,x+bend+k,y+28,1)
+  end
+  for k=-2,2 do
+   line(x+bend+k,y+28,x-5+k,y,1)
+   line(x-5+k,y,x+5+k,y-25,1)
+  end
+  line(x+3,115,x+bend+3,y+28,4)
+  line(x+bend+3,y+28,x-2,y,4)
+  line(x-4,y+3,x-21,y-8,1)
+  line(x-4,y+4,x-21,y-7,1)
+  line(x-21,y-8,x-28,y-7,1)
+  line(x-17,y-5,x-19,y-15,1)
+  line(x-2,y-3,x+18,y-13,1)
+  line(x-2,y-2,x+18,y-12,1)
+  line(x+13,y-10,x+22,y-24,1)
+  line(x+17,y-13,x+29,y-16,1)
+  circfill(x-20,y-15,10,1)
+  circfill(x-8,y-23,13,1)
+  circfill(x+7,y-26,12,1)
+  circfill(x+20,y-21,9,1)
+  circfill(x-21,y-19,9,2)
+  circfill(x-12,y-25,11,2)
+  circfill(x+4,y-30,13,2)
+  circfill(x+18,y-25,8,2)
+  circfill(x-22,y-23,6,8)
+  circfill(x-11,y-29,8,8)
+  circfill(x+3,y-35,10,8)
+  circfill(x+16,y-30,7,8)
+  circfill(x-20,y-27,3,9)
+  circfill(x-8,y-34,4,9)
+  circfill(x+7,y-40,4,9)
+  line(x+14,y-36,x+19,y-36,9)
+  for k=0,4 do
+   local a=x-25+k*10
+   local b=y-13+flr(4*sin((j+k)/6))
+   pset(a,b,8)
+   pset(a+1,b,4)
+   pset(a,b+1,4)
+  end
+ end
+ for i=0,13 do
+  local speed=1+i%3
+  local phase=(t+i*113)%360
+  local x=(i*37
+    -flr(camx*(0.36+(i%2)*0.36))
+    -flr(phase*speed/9)
+    +flr(5*sin(phase/70+i/9)))%144-8
+  local y=(i*23
+    +flr(phase*speed/7)
+    -flr(camy*0.4))%116
+  local c=8
+  if i%3==0 then c=9 end
+  if i%5==0 then c=15 end
+  pset(x,y,c)
+  if i%2==0 then
+   pset(x+1,y,c)
+   if cos(phase/27)>0 then
+    pset(x,y-1,c)
+    pset(x-1,y+1,4)
+   else
+    pset(x+1,y+1,4)
+   end
+  end
+ end
+ fillp()
+ camera(flr(camx),flr(camy))
 end
-
--- filled triangle (apex up) drawn as stacked lines:
--- tri() does not exist in the education edition build
-function mountain(ax, ay, by, hw, col)
-  local h = by - ay
-  for i=0,h,2 do
-    local w = hw * i / h
-    rectfill(ax - w, ay + i, ax + w, ay + i + 1, col)
-  end
-end
-
 function draw_dead()
   cls(1)
   print("YOU DIED", 46, 18, 8)
@@ -499,7 +562,6 @@ function draw_dead()
   end
   print("X: QUIT TO TITLE", 32, 118, 5)
 end
-
 function draw_title()
   cls(1)
   print("HOKUSETSU", 34, 30, 7)
@@ -511,7 +573,6 @@ function draw_title()
   end
   print("ARROWS MOVE / Z JUMP / X THROW", 6, 116, 5)
 end
-
 function rank_title()
   if deaths == 0 then return "MINOH NO KAMI" end
   if deaths <= 5 then return "TEMPURA MEIJIN" end
@@ -519,11 +580,9 @@ function rank_title()
   if deaths <= 20 then return "FUNDOSHI FIGHTER" end
   return "NEVER GIVE UP"
 end
-
 function draw_clear()
   cls(1)
   print("STAGE 1 CLEAR!", 34, 8, 7)
-  -- daruma: one eye filled (stage 1 of 4)
   circfill(64, 44, 22, 8)
   circfill(64, 40, 12, 7)
   circfill(59, 38, 3, 0)
@@ -539,46 +598,46 @@ function draw_clear()
   print("RANK: " .. rank_title(), 22, 118, 10)
 end
 __gfx__
-00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-00008888888808000000888888880800000088888888080000008888888808000000888888880800000088888888080000008888888808000000888888880800
-00808888888808000080888888880800008088888888080000808888888808000080888888880800008088888888080000808888888808000080888888880800
-0000f4ffffff0f000000f4ffffff0f000000f4ffffff0f000000f4ffffff0f000000f4ffffff0f000000f4ffffff0f000000f4ffffff0f000000f4ffffff0f00
-0000f4ffff1fff000000f4ffff1fff000000f4ffff1fff000000f4ffff1fff000000f4ffff1fff000000f4ffff1fff000000f4ffff1fff000000f4ffff1fff00
-0000f4ffff9f0f000000f4ffff9f0f000000f4ffff9f0f000000f4ffff9f0f000000f4ffff9f0f000000f4ffff9f0f000000f4ffff9f0f000000f4ffff9f0f00
-0000f0ffff0f00000000f0ffff0f00000000f0ffff0f00000000f0ffff0f00000000f0ffff0f00000000f0ffff0f00000000f0ffff0f00000000f0ffff0f0000
-0000c1cccccc00000000c1cccccc00000000c1cccccc00000000f9ffffff00000000f9ffffff00000000f9ffffff00000000c1cccccc00000000f9ffffff0000
-0000c1cccccc9f090000c1cccccc9f090000c1cccccc9f090000f9ffffff90090000f9ffffff90090000f9ffffff90090000c1ccccccf00f0000f9fffffff00f
-0000c1cccccc909a0000c1cccccc909a0000c1cccccc909a0000f9ffffff909a0000f9ffffff909a0000f9ffffff909a0000c1cccccc00000000f9ffffff0000
-0000c17cc7cc00000000c17cc7cc00000000c17cc7cc00000000f9ffffff00000000f9ffffff00000000f9ffffff00000000c17cc7cc00000000f9ffffff0000
-00007777778700000000777777870000000077777787000000007777777700000000777777770000000077777777000000007777778700000000777777770000
-0000c1cccccc00000000c1cccccc00000000c1cccccc000000007777ff77000000007777ff77000000007777ff7700000000c1cccccc000000007777ff770000
-00009909f0ff00000000990900ff0f0000009009ff00000000009909f0ff00000000990900ff0f0000009009ff00000000009909f0ff000000009909f0ff0000
-0000990000ff00000090090000f0ff0000009009ff0000000000990000ff00000090090000f0ff0000009009ff0000000000990000ff00000000990000ff0000
-00004404004444000044040000404404000044044044000000004404004444000044040000404404000044044044000000004404004444000000440400444400
-00444400000000008000000800999900000400000008080000000800000040000000000000000000000000000000000000000000000000000000000000000000
-40444404100100000098890090777709404700008088880000888980000099090000000000000000000000000000000000000000000000000000000000000000
-f4ffff4f111191098099990894999949000404008888880880999a08009099970000000000000000000000000000000000000000000000000000000000000000
-f4f11f4f10111100989aa9899099990900404700808888000490990900b999970000000000000000000000000000000000000000000000000000000000000000
-f01ff10f001101008099990800b9b900000004048080800004909909009999970000000000000000000000000000000000000000000000000000000000000000
-04744700100dd1008009900800900900000040470008080080999a0800b099970000000000000000000000000000000000000000000000000000000000000000
-00044000000000000008800000000000000000040000000000888980000099090000000000000000000000000000000000000000000000000000000000000000
-40044004000000000040040000000000000000000000000000000800000040000000000000000000000000000000000000000000000000000000000000000000
-b3bbb3bb44444444777777771444444133813333cccccccc888888887cc77cc700000000bb3bbbb34444444477777777cc77cc77333339333338333100000000
-bb98bbb3444544546666666614444441333933387cc77cc7666666667cc77cc7404444043b9bb8bb4444454466666666cc77cc77133338333333393300000000
-3333333355555555566666654441144483339333cccccccc667777667cc77cc740777704333333335555555566665666cc77cc77333833311333383300000000
-4444444444444444666666661444444133813333cc77ccc7668778667cc77cc740444404444444444444944466566666cc77cc77933383333383333300000000
-4445445454444454665666661444444193338333cccccccc667777667cc77cc700400400444544544444444466666666cc77cc77331333393339133300000000
-55555555555555556666666644411444333893337cc77cc7666666667cc77cc700400400555555555555555566666656cc77cc77333833338333833300000000
-4444444444444444566666561444444133813333cccccccc666666667cc77cc700400400444444444445445456666666cc77cc77333331333333333900000000
-4445445444454454555555551444444133333333ccc777cc666666667cc77cc700000000444544544444444455555555cc77cc77333333333333333300000000
-00110100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-00111111000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-00101111111199000010111111119900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-10111711110100001011171111010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-00111111110000000011111111000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-00000110000000000011000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-00000000000000000011010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-00000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00001011100100000000101110010000000010111001000000001011100100000000101110010000000010111001000000001011100100000000101110010000
+00001111111100000000111111110000000011111111000000001111111100000000111111110000000011111111000000001111111100000000111111110000
+88808888888808008880888888880800888088888888080088808888888808008880888888880800888088888888080088808888888808008880888888880800
+808818f1ff1f0100808818f1ff1f0100808818f1ff1f0100808818f1ff1f0100808818f1ff1f0100808818f1ff1f0100808818f1ff1f0100808818f1ff1f0100
+8800f1f4ff71ff008800f1f4ff71ff008800f1f4ff71ff008800f1f4ff71ff008800f1f4ff71ff008800f1f4ff71ff008800f1f4ff71ff008800f1f4ff71ff00
+000011f48fff1f00000011f48fff1f00000011f48fff1f00000011f48fff1f00000011f48fff1f00000011f48fff1f00000011f48fff1f00000011f48fff1f00
+00001041f4ff010000001041f4ff010000001041f4ff010000001041f4ff010000001041f4ff010000001041f4ff010000001041f4ff010000001041f4ff0100
+0000c17c171c00000000c17c171c00000000c17c171c0000000041ff471f0000000041ff471f0000000041ff471f00000000c17c17cc77ff000041fff7ff7fff
+0010cc1c77c191000010cc1c77c191000010cc1c77c191000010ff4ffff491000010ff4ffff491000010ff4ffff491000010cc1c77cc11f40010ff4f444444f4
+00c17c1c71f1aa0900c17c1c71f1aa0900c17c1c71f1aa0900f11ff44ff1aa0900f11ff44ff1aa0900f11ff44ff1aa0900c17c1c7111000000f11ff44f1f0000
+007111cccc119f00007111cccc119f00007111cccc119f00004114ff4f119f00004114ff4f119f00004114ff4f119f00107f11cccc1c0000104f11ff4f1f0000
+00f01f718718000000f01f718718000000f01f718718000000f01f777717000000f01f777717000000f01f777717000000141177871800000004107777170000
+00c1cc17c17c010000c1cc17c17c010000c1cc17c17c010000004174771400000000417477140000000041747714000010cccc17c17c01000000417477140000
+0000410f10f401000047f4000041ff00000010f44f1f00000000410f10f401000047f4000041ff00000010f44f1f00000000410f10f401000000410f10f40100
+00107107107701001017000000107701000000711771000000107107107701001017000000107701000000711771000000107107107701000010710710770100
+00101101101111001001000000001111000010110111010000101101101111001001000000001111000010110111010000101101101111000010110110111100
+0041440100000000009000000000009f0000f0090080000000f09009f40000000000000000000000000000000000000000000000000000000000000000000000
+10944f141001000009a00909004044f900008444089000089094a900900400000000000000000000000000000000000000000000000000000000000000000000
+44f88f4411119109a9a0af9000748f0400007f4b89a9980940a90a00009944000000000000000000000000000000000000000000000000000000000000000000
+4ff11ff41011110090aaa7090044bf0400449909907a9a8044aaaa9a40f974040000000000000000000000000000000000000000000000000000000000000000
+10844801001101009faaaa9900f9940940f7440098a9990800a9f7094049ff040000000000000000000000000000000000000000000000000000000000000000
+14f41f14100dd10040a9490040994900909b04000098080090a4aa0000948b040000000000000000000000000000000000000000000000000000000000000000
+0f4114f000000000904490009f400400904900008009890000900909009044f90000000000000000000000000000000000000000000000000000000000000000
+100440010000000000400000040000000f00000000400000009090000000009f0000000000000000000000000000000000000000000000000000000000000000
+9967669911111155696666661115419488848899cc66cccc009009006c77c67600000001996699995511111166666696676c7766998899984448884400000000
+485455461155555566565565111541448488889911cc7ccc408448046c77c67640444419449689885511111155655555676c7766699999894184884400000000
+8411554551555511555551555111414588988998151111c1111111116677c66691997799554411481111555555551555666c7767999988991144484400000000
+111114515115111155151155511144418498898811cc1c11407997047677c66691777797511511111151555555111151c66c7767989889884144441100000000
+55151111111154115511515511411441448888841c111155408118047667c67c91997799111551555155151111511511c6667776889889984414114100000000
+555515411155151111555515114411514184484411511511407887047667cc7710114111141155555115111151555515c7766776848899884811114400000000
+5155151151551111555515111114115414444841111111cc4098890466676c7700100400115155151111114155151111c776677c888488484411448400000000
+1111511111111111111111111115419488448884cc111111551111556c676c7700100400111511111111111111111111676c7766889988884144884400000000
+00011001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+0011111d010000000000000000001100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+0010d11d1100110010dd110011111809000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+10001111111118090011111111111199000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+d011111111111199101111dd11110100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00111111dd1101000010111d11010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+10001011110100000011d11101000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000004400000001011110100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
